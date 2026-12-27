@@ -1,6 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 
+if (( $# > 1 )); then
+	echo "Usage: $0 [error|warn|info|debug]" >&2
+	exit 1
+fi
+
+LOG_LEVEL="${1-info}"
+case "$LOG_LEVEL" in
+	error|warn|info|debug) ;;
+	*)
+		echo "Invalid log level: $LOG_LEVEL (expected error, warn, info, or debug)" >&2
+		exit 1
+		;;
+esac
+
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
 ESP_DIR="$BUILD_DIR/esp"
@@ -28,6 +42,7 @@ gcc \
 	-mno-red-zone \
 	-maccumulate-outgoing-args \
 	-I "$ROOT_DIR/boot_info" \
+	"-DDEFAULT_KERNEL_COMMAND_LINE=L\"loglevel=$LOG_LEVEL\"" \
 	-c "$ROOT_DIR/osloader/main.c" \
 	-o "$BUILD_DIR/osloader.o"
 # link the osloader.o with uefi libraries
@@ -74,3 +89,4 @@ mcopy -i "$BUILD_DIR/esp.img" "$KERNEL_BIN" ::/kernel.bin
 echo "Built UEFI application: $EFI_DIR/BOOTX64.EFI"
 echo "Built flat kernel: $KERNEL_BIN"
 echo "Disk image: $BUILD_DIR/esp.img"
+echo "Default kernel log level: $LOG_LEVEL"

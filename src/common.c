@@ -121,10 +121,8 @@ static void write_field(const char *value, size_t length, size_t width,
     }
 }
 
-void printf(const char *format, ...)
+static void vprintf_serial(const char *format, va_list args)
 {
-    va_list args;
-    va_start(args, format);
     while (*format != '\0')
     {
         if (*format != '%')
@@ -155,6 +153,21 @@ void printf(const char *format, ...)
             format++;
         }
 
+        int long_integer = 0;
+        if (*format == 'l')
+        {
+            long_integer = 1;
+            format++;
+        }
+        if (long_integer && *format != 'd' && *format != 'u' && *format != 'x')
+        {
+            write_c_serial('%');
+            write_c_serial('l');
+            if (*format == '\0')
+                return;
+            write_c_serial(*format++);
+            continue;
+        }
         char buffer[sizeof(uintptr_t) * 8 + 2];
         const char *value = buffer;
         size_t length = 0;
@@ -177,12 +190,12 @@ void printf(const char *format, ...)
             break;
         case 'd':
         {
-            int value = va_arg(args, int);
-            unsigned int magnitude = (unsigned int)value;
+            long value = long_integer ? va_arg(args, long) : va_arg(args, int);
+            unsigned long magnitude = (unsigned long)value;
             if (value < 0)
             {
                 buffer[0] = '-';
-                magnitude = 0u - magnitude;
+                magnitude = 0ul - magnitude;
                 prefix_length = 1;
             }
             length = prefix_length + number_to_string(magnitude, 10, buffer + prefix_length);
@@ -190,11 +203,13 @@ void printf(const char *format, ...)
             break;
         }
         case 'u':
-            length = number_to_string(va_arg(args, unsigned int), 10, buffer);
+            length = number_to_string(long_integer ? va_arg(args, unsigned long) :
+                                      va_arg(args, unsigned int), 10, buffer);
             numeric = 1;
             break;
         case 'x':
-            length = number_to_string(va_arg(args, unsigned int), 16, buffer);
+            length = number_to_string(long_integer ? va_arg(args, unsigned long) :
+                                      va_arg(args, unsigned int), 16, buffer);
             numeric = 1;
             break;
         case 'p':
@@ -210,7 +225,6 @@ void printf(const char *format, ...)
             break;
         case '\0':
             write_c_serial('%');
-            va_end(args);
             return;
         default:
             write_c_serial('%');
@@ -223,6 +237,78 @@ void printf(const char *format, ...)
                     prefix_length, *format == 'p' ? length - 2 : length);
         format++;
     }
+}
+
+void printf(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    vprintf_serial(format, args);
+    va_end(args);
+}
+
+static log_level_t current_log_level = LOG_INFO;
+
+static int token_matches(const uint16_t *start, size_t length, const char *text)
+{
+    size_t i = 0;
+    while (i < length && text[i] != '\0' && start[i] == (unsigned char)text[i])
+        i++;
+    return i == length && text[i] == '\0';
+}
+
+int init_log(const uint16_t *command_line)
+{
+    log_level_t selected = LOG_INFO;
+    current_log_level = LOG_INFO;
+    if (command_line == NULL)
+        return 1;
+
+    while (*command_line != 0)
+    {
+        while (*command_line == ' ' || *command_line == '\t')
+            command_line++;
+        const uint16_t *start = command_line;
+        while (*command_line != 0 && *command_line != ' ' && *command_line != '\t')
+            command_line++;
+        size_t length = (size_t)(command_line - start);
+        static const char prefix[] = "loglevel=";
+        size_t prefix_length = sizeof(prefix) - 1;
+        size_t i = 0;
+        while (i < prefix_length && i < length && start[i] == (unsigned char)prefix[i])
+            i++;
+        if (i != prefix_length)
+            continue;
+
+        const uint16_t *value = start + prefix_length;
+        size_t value_length = length - prefix_length;
+        if (token_matches(value, value_length, "error"))
+            selected = LOG_ERROR;
+        else if (token_matches(value, value_length, "warn"))
+            selected = LOG_WARN;
+        else if (token_matches(value, value_length, "info"))
+            selected = LOG_INFO;
+        else if (token_matches(value, value_length, "debug"))
+            selected = LOG_DEBUG;
+        else
+            return 0;
+    }
+    current_log_level = selected;
+    return 1;
+}
+
+void log_message(log_level_t level, const char *format, ...)
+{
+    if (level < LOG_ERROR || level > LOG_DEBUG)
+    {
+        printf("Invalid log level\n");
+        return;
+    }
+    if (level > current_log_level)
+        return;
+    va_list args;
+    va_start(args, format);
+    vprintf_serial(format, args);
     va_end(args);
 }
 uint64_t upround(uint64_t value, uint64_t alignment)

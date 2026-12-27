@@ -33,7 +33,7 @@ void mark_pages(uint64_t start, uint64_t count, page_status status)
     if (start_page >= physical_pages_map->total_pages ||
         count > physical_pages_map->total_pages - start_page)
     {
-        printf("mark_pages: range exceeds physical pages bitmap\n");
+        log_error("mark_pages: range exceeds physical pages bitmap\n");
         return;
     }
     for (uint64_t i = 0; i < count; i++)
@@ -115,7 +115,8 @@ void print_physical_pages_map()
     if (physical_pages_map == (physical_pages_map_t *)-1)
         return;
     uint64_t total_bytes = physical_pages_map->mapsize;
-    printf("Physical pages map at %p, mapsize: %lu bytes\n", (void *)physical_pages_map, total_bytes);
+    log_debug("Physical pages map at %p, mapsize: %lu bytes\n",
+                (void *)physical_pages_map, (unsigned long)total_bytes);
     int column_in_line = 32;
     for (uint64_t i = 0; i * column_in_line < total_bytes; i++)
     {
@@ -123,9 +124,9 @@ void print_physical_pages_map()
         {
             if (i * column_in_line + j >= total_bytes)
                 break;
-            printf("%02x ", (physical_pages_map->bitmap[i * column_in_line + j]));
+            log_debug("%02x ", (unsigned int)physical_pages_map->bitmap[i * column_in_line + j]);
         }
-        printf("\n");
+        log_debug("\n");
     }
 }
 void init_physical_pages_map(boot_info_t *bootinfo)
@@ -133,20 +134,20 @@ void init_physical_pages_map(boot_info_t *bootinfo)
     uint64_t descriptor_size = bootinfo->descriptor_size;
     uint64_t map_size = bootinfo->memory_map_size;
     uint64_t descriptor_count = map_size / descriptor_size;
-    printf("Memory map at %p\n", (void *)bootinfo->memory_map);
-    printf("Memory map size: %d\n", (unsigned int)bootinfo->memory_map_size);
-    printf("descriptor size: %d\n", (unsigned int)bootinfo->descriptor_size);
-    printf("descriptor version: %d\n", (unsigned int)bootinfo->descriptor_version);
-    printf("Number of memory map entries: %d\n", descriptor_count);
+    log_debug("Memory map at %p\n", (void *)bootinfo->memory_map);
+    log_debug("Memory map size: %lu\n", (unsigned long)bootinfo->memory_map_size);
+    log_debug("descriptor size: %lu\n", (unsigned long)bootinfo->descriptor_size);
+    log_debug("descriptor version: %u\n", (unsigned int)bootinfo->descriptor_version);
+    log_debug("Number of memory map entries: %lu\n", (unsigned long)descriptor_count);
     unsigned int free_pages = 0;
     uint64_t max_physical_address = 0;
     for (uint64_t i = 0; i < descriptor_count; i++)
     {
         EFI_MEMORY_DESCRIPTOR *desc =
             (EFI_MEMORY_DESCRIPTOR *)((uint8_t *)bootinfo->memory_map + i * descriptor_size);
-        printf("Memory map entry %3d at %p\t", (int)i, desc);
-        printf("Physical Start: %016p, Number of Pages: %10d,Type: %s\n",
-               (void *)desc->PhysicalStart, desc->NumberOfPages, MemoryTypeName(desc->Type));
+        log_debug("Memory map entry %3lu at %p\t", (unsigned long)i, (void *)desc);
+        log_debug("Physical Start: %016p, Number of Pages: %10lu,Type: %s\n",
+                    (void *)desc->PhysicalStart, (unsigned long)desc->NumberOfPages, MemoryTypeName(desc->Type));
         if (desc->Type == EfiConventionalMemory)
         {
             free_pages += desc->NumberOfPages;
@@ -158,25 +159,23 @@ void init_physical_pages_map(boot_info_t *bootinfo)
                 max_physical_address = end_address;
         }
     }
-    printf("Total free pages: %d, size: %d MB\n", free_pages, free_pages * 4096 / 1024 / 1024);
+    log_info("Total free pages: %u, size: %u MB\n", free_pages, free_pages * 4096 / 1024 / 1024);
     uint64_t total_pages = max_physical_address / PAGE_SIZE;
     uint64_t bitmap_bytes = upround(total_pages, PAGES_PER_BYTE) / PAGES_PER_BYTE;
     uint64_t map_bytes = sizeof(PAGE_NUMBER_TYPE) * 2 + bitmap_bytes;
     uint64_t needed_pages = upround(map_bytes, PAGE_SIZE) / PAGE_SIZE;
-    printf("Max physical address: %016p , total page number: %d, need %d pages for bitmap\n", (void *)max_physical_address, total_pages, needed_pages);
-    printf("Look for pages for bitmap\n");
+    log_debug("Max physical address: %016p, total page number: %lu, need %lu pages for bitmap\n",
+                (void *)max_physical_address, (unsigned long)total_pages, (unsigned long)needed_pages);
+    log_debug("Look for pages for bitmap\n");
 
     for (uint64_t i = 0; i < descriptor_count; i++)
     {
         EFI_MEMORY_DESCRIPTOR *desc =
             (EFI_MEMORY_DESCRIPTOR *)((uint8_t *)bootinfo->memory_map + i * descriptor_size);
-        printf("Memory map entry %3d at %p\t", (int)i, desc);
-        printf("Physical Start: %016p, Number of Pages: %10d,Type: %s\n",
-               (void *)desc->PhysicalStart, desc->NumberOfPages, MemoryTypeName(desc->Type));
         if ((desc->Type == EfiConventionalMemory || desc->Type == EfiBootServicesCode || desc->Type == EfiBootServicesData) && desc->NumberOfPages >= needed_pages)
         {
-            printf("Found suitable memory for bitmap at %p, number of pages: %d ,need:%d\n",
-                   (void *)desc->PhysicalStart, desc->NumberOfPages, needed_pages);
+            log_debug("Found suitable memory for bitmap at %p, number of pages: %lu, need: %lu\n",
+                        (void *)desc->PhysicalStart, (unsigned long)desc->NumberOfPages, (unsigned long)needed_pages);
             physical_pages_map = (physical_pages_map_t *)desc->PhysicalStart;
             physical_pages_map->mapsize = bitmap_bytes;
             physical_pages_map->total_pages = total_pages;
@@ -185,7 +184,7 @@ void init_physical_pages_map(boot_info_t *bootinfo)
     }
     if (physical_pages_map == (physical_pages_map_t *)-1)
     {
-        printf("Failed to find suitable memory for bitmap\n");
+        log_error("Failed to find suitable memory for bitmap\n");
         return;
     }
     // Initialize the bitmap with 0xaa pattern to mark all pages as reserved initially
@@ -194,9 +193,9 @@ void init_physical_pages_map(boot_info_t *bootinfo)
     {
         EFI_MEMORY_DESCRIPTOR *desc =
             (EFI_MEMORY_DESCRIPTOR *)((uint8_t *)bootinfo->memory_map + i * descriptor_size);
-        printf("Memory map entry %3d at %p\t", (int)i, desc);
-        printf("Physical Start: %016p, Number of Pages: %10d,Type: %s\n",
-               (void *)desc->PhysicalStart, desc->NumberOfPages, MemoryTypeName(desc->Type));
+        log_debug("Memory map entry %3lu at %p\t", (unsigned long)i, (void *)desc);
+        log_debug("Physical Start: %016p, Number of Pages: %10lu,Type: %s\n",
+                    (void *)desc->PhysicalStart, (unsigned long)desc->NumberOfPages, MemoryTypeName(desc->Type));
         if (desc->Type == EfiConventionalMemory || desc->Type == EfiBootServicesCode || desc->Type == EfiBootServicesData)
         {
             if (desc->PhysicalStart != (uint64_t)physical_pages_map)
@@ -208,7 +207,7 @@ void init_physical_pages_map(boot_info_t *bootinfo)
             }
         }
     }
-    print_physical_pages_map();
+    // print_physical_pages_map();
 }
 static int check_page_status(void *addr, uint64_t count, page_status status)
 {
@@ -247,5 +246,5 @@ void free_page(void *addr, uint64_t count)
     if (check_page_status(addr, count, PAGE_USED) == 1)
         mark_pages((uint64_t)addr, count, PAGE_FREE);
     else
-        printf("Attempted to free pages that are not marked as used\n");
+        log_error("Attempted to free pages that are not marked as used\n");
 }

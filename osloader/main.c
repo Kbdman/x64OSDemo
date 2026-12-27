@@ -6,6 +6,9 @@
 #define STACK_SIZE 0x200000
 #define PAGE_SIZE 4096
 #define NOSLEEP 1
+#ifndef DEFAULT_KERNEL_COMMAND_LINE
+#define DEFAULT_KERNEL_COMMAND_LINE L"loglevel=info"
+#endif
 static EFI_SYSTEM_TABLE *st = NULL;
 
 static inline void outb(unsigned short port, unsigned char value)
@@ -225,20 +228,55 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable
             return status;
         }
         Print(L"Stack buffer allocated at: 0x%lx\r\n", stack_buffer);
-        boot_info_t *bootinfo = AllocatePool(sizeof(boot_info_t));
-        if (bootinfo == NULL)
+        boot_info_t *bootinfo = NULL;
+        status = uefi_call_wrapper(SystemTable->BootServices->AllocatePool, 3,
+                                   EfiLoaderData, sizeof(*bootinfo), (void **)&bootinfo);
+        if (EFI_ERROR(status))
         {
-            Print(L"AllocatePool for boot info failed\r\n");
-            return EFI_OUT_OF_RESOURCES;
+            Print(L"AllocatePool for boot info failed: %r\r\n", status);
+            return status;
         }
+        if ((LoadedImage->LoadOptionsSize % sizeof(CHAR16)) != 0 ||
+            (LoadedImage->LoadOptionsSize != 0 && LoadedImage->LoadOptions == NULL))
+        {
+            Print(L"Invalid UEFI load options\r\n");
+            return EFI_INVALID_PARAMETER;
+        }
+        UINTN option_count = LoadedImage->LoadOptionsSize / sizeof(CHAR16);
+        const CHAR16 *options = LoadedImage->LoadOptions;
+        static const CHAR16 default_command_line[] = DEFAULT_KERNEL_COMMAND_LINE;
+        _Static_assert(sizeof(default_command_line) / sizeof(default_command_line[0]) <
+                           BOOT_COMMAND_LINE_CAPACITY,
+                       "Default kernel command line is too long");
+        UINTN command_index = 0;
+        while (default_command_line[command_index] != 0)
+        {
+            bootinfo->command_line[command_index] = default_command_line[command_index];
+            command_index++;
+        }
+        if (option_count != 0 && options[0] != 0)
+            bootinfo->command_line[command_index++] = ' ';
+        UINTN option_index = 0;
+        while (option_index < option_count && options[option_index] != 0)
+        {
+            if (command_index >= BOOT_COMMAND_LINE_CAPACITY - 1)
+            {
+                Print(L"Combined kernel command line is too long\r\n");
+                return EFI_BAD_BUFFER_SIZE;
+            }
+            bootinfo->command_line[command_index++] = options[option_index];
+            option_index++;
+        }
+        bootinfo->command_line[command_index] = 0;
         Print(L"Boot info allocated at: 0x%lx\r\n", bootinfo);
         {
             int pages_needed = 1;
+            int allocated_pages = 0;
             while (1)
             {
                 if (MemoryMap != NULL)
                 {
-                    status = uefi_call_wrapper(SystemTable->BootServices->FreePages, 2, (EFI_PHYSICAL_ADDRESS)(UINTN)MemoryMap, pages_needed);
+                    status = uefi_call_wrapper(SystemTable->BootServices->FreePages, 2, (EFI_PHYSICAL_ADDRESS)(UINTN)MemoryMap, allocated_pages);
                     if (EFI_ERROR(status))
                     {
                         Print(L"Free Old Pages failed: %r\r\n", status);
@@ -253,6 +291,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable
                     Print(L"AllocatePages failed: %r\r\n", status);
                     return status;
                 }
+                allocated_pages = pages_needed;
 
                 MemoryMapSize = PAGE_SIZE * pages_needed;
                 status = uefi_call_wrapper(SystemTable->BootServices->GetMemoryMap, 5, &MemoryMapSize, MemoryMap, &MapKey, &DescriptorSize, &DescriptorVersion);

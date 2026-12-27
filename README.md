@@ -58,6 +58,40 @@ QEMU, and OVMF. The scripts expect GNU-EFI under `/usr` and firmware under
 `objcopy`, then builds the UEFI loader and packages the ESP disk image.
 `run.sh` boots headless with COM1 connected to the terminal.
 
+### Kernel logging
+
+Set the default kernel logging threshold when building:
+
+```bash
+./build.sh debug
+./debug.sh
+```
+
+The optional argument is `error`, `warn`, `info`, or `debug`; omitting it
+defaults to `info`. Messages at that severity and higher are printed. This
+default applies to both `run.sh` and `debug.sh`, including direct firmware boot.
+Rebuild to change it.
+
+The loader also passes UEFI application arguments to the kernel. An argument
+such as `loglevel=warn` overrides the build-time default. An invalid value
+emits a warning and uses `info`. If specified multiple times, the last value is
+used, provided all values are valid.
+Kernel code can use `log_error`, `log_warn`, `log_info`, and `log_debug`, for
+example `log_info("message: %d\n", value)`. Messages use the existing serial
+formatter and do not receive an automatic prefix.
+
+For example, from a UEFI shell:
+
+```text
+fs0:\EFI\BOOT\BOOTX64.EFI loglevel=debug
+```
+
+Alternatively, append the argument to the command in `build/esp/startup.nsh`
+after running `build.sh`, if firmware launches the UEFI shell startup script.
+Automatic firmware boot of the EFI application may bypass that script. The
+loader rejects combined build-time and UEFI arguments longer than 511 UTF-16
+code units, including the space between them.
+
 Artifacts:
 
 - EFI binary: `build/esp/EFI/BOOT/BOOTX64.EFI`
@@ -75,7 +109,7 @@ cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
 ```
 
-Tests cover serial formatting, rounding helpers, `memset`, and physical-page
+Tests cover serial formatting, log filtering and argument parsing, rounding helpers, `memset`, and physical-page
 bitmap operations and allocation. Hardware access is replaced with host-side
 test fixtures; UEFI memory-map initialization is not covered.
 

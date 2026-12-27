@@ -8,21 +8,21 @@ void parse_boot_info(boot_info_t *bootinfo)
 {
     if (bootinfo->descriptor_version != EFI_MEMORY_DESCRIPTOR_VERSION)
     {
-        printf("not supported descriptor version %d,shoudl be %d\n", bootinfo->descriptor_version, EFI_MEMORY_DESCRIPTOR_VERSION);
+        log_error("not supported descriptor version %u, should be %u\n",
+                    (unsigned int)bootinfo->descriptor_version, (unsigned int)EFI_MEMORY_DESCRIPTOR_VERSION);
         return;
     }
-    uint64_t descriptor_size = bootinfo->descriptor_size;
-    uint64_t map_size = bootinfo->memory_map_size;
-    uint64_t descriptor_count = map_size / descriptor_size;
-    printf("Boot info at %p\n", (void *)bootinfo);
-    printf("Stack at %p\n", bootinfo->stack);
+    log_debug("Boot info at %p\n", (void *)bootinfo);
+    log_debug("Stack at %p\n", bootinfo->stack);
     init_physical_pages_map(bootinfo);
 }
 void entry(boot_info_t *bootinfo)
 {
 
     init_serial();
-    printf("Serial initialized\n");
+    if (!init_log(bootinfo->command_line))
+        log_warn("Invalid loglevel; using info\n");
+    log_info("Serial initialized\n");
     get_gdt();
     show_gdt();
     parse_boot_info(bootinfo);

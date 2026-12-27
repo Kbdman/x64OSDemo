@@ -64,6 +64,42 @@ static void test_integers(void)
     expect_output("-2147483648 2147483647 0 0 4294967295 ffffffff");
     printf("%x", 0u);
     expect_output("0");
+    printf("%ld %lu %lx", LONG_MIN, ULONG_MAX, ULONG_MAX);
+    expect_output("-9223372036854775808 18446744073709551615 ffffffffffffffff");
+}
+
+static void test_log(void)
+{
+    assert(init_log(NULL));
+    log_error("error %d\n", 1);
+    log_warn("warn\n");
+    log_info("info\n");
+    log_debug("debug\n");
+    expect_output("error 1\nwarn\ninfo\n");
+
+    assert(init_log(u"loader.efi other=value loglevel=debug"));
+    log_debug("%d%d%d%d%d%d%d %lu\n", 1, 2, 3, 4, 5, 6, 7, ULONG_MAX);
+    expect_output("1234567 18446744073709551615\n");
+
+    assert(init_log(u" \tloglevel=error\t"));
+    log_message(LOG_WARN, "hidden");
+    log_message(LOG_ERROR, "visible");
+    expect_output("visible");
+
+    assert(init_log(u"loglevel=debug loglevel=warn"));
+    log_message(LOG_INFO, "hidden");
+    log_message(LOG_WARN, "visible");
+    expect_output("visible");
+
+    assert(!init_log(u"loglevel=debug loglevel=invalid"));
+    log_message(LOG_DEBUG, "hidden");
+    log_message(LOG_INFO, "default");
+    expect_output("default");
+    assert(!init_log(u"loglevel="));
+    assert(!init_log(u"loglevel=debugging"));
+    assert(init_log(u"notloglevel=debug loglevelx=debug"));
+    log_message(LOG_DEBUG, "hidden");
+    expect_output("");
 }
 
 static void test_pointers(void)
@@ -78,6 +114,8 @@ static void test_fallback(void)
 {
     printf("%q end%");
     expect_output("%q end%");
+    printf("%lq %ls end%l");
+    expect_output("%lq %ls end%l");
 }
 
 static void test_stack_args(void)
@@ -199,6 +237,8 @@ int main(int argc, char **argv)
         test_formats();
     else if (strcmp(argv[1], "integers") == 0)
         test_integers();
+    else if (strcmp(argv[1], "log") == 0)
+        test_log();
     else if (strcmp(argv[1], "pointers") == 0)
         test_pointers();
     else if (strcmp(argv[1], "fallback") == 0)

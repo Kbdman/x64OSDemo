@@ -2,6 +2,7 @@
 #define BOOT_INFO_H
 #include <stdint.h>
 #include <efi.h>
+#define BOOT_COMMAND_LINE_CAPACITY 512
 typedef struct
 {
     void *stack;
@@ -10,5 +11,6 @@ typedef struct
     uint64_t map_key;
     uint64_t descriptor_size;
     uint32_t descriptor_version;
+    uint16_t command_line[BOOT_COMMAND_LINE_CAPACITY];
 } boot_info_t;
 #endif

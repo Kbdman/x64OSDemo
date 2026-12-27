@@ -241,6 +241,8 @@ static void test_bounds(void)
 
 static void test_print(void)
 {
+    static const uint16_t debug_options[] = {'l','o','g','l','e','v','e','l','=','d','e','b','u','g',0};
+    assert(init_log(debug_options));
     setup_map(33, 0);
     for (size_t i = 0; i < 33; i++)
         physical_pages_map->bitmap[i] = (unsigned char)i;
