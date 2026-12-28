@@ -25,15 +25,15 @@ void get_gdt()
 void show_gdt()
 {
     get_gdt();
-    log_debug("GDT Base: %p\tGDT Limit: %x\n",
-           (void *)gdt.base, (unsigned int)gdt.limit);
+    log_info("GDT Base: %p\tGDT Limit: %x\n",
+             (void *)gdt.base, (unsigned int)gdt.limit);
     for (int i = 0; i <= gdt.limit / sizeof(segment_descriptor); i++)
     {
         segment_descriptor *seg = &gdt.base[i];
         unsigned long base = get_base(seg);
-        log_debug("Segment Base: %08p\tLimit: %04x\tType: %x\n",
-               (void *)base,
-               (unsigned int)(seg->info & 0xFFFF),
-               (unsigned int)get_type(seg));
+        log_info("Segment Base: %08p\tLimit: %04x\tType: %x\n",
+                 (void *)base,
+                 (unsigned int)(seg->info & 0xFFFF),
+                 (unsigned int)get_type(seg));
     }
 }

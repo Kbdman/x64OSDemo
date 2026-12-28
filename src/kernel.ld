@@ -10,6 +10,9 @@ SECTIONS
     .text : { *(.text) }
     .rodata : { *(.rodata*) }
     . = 0x0104000;
-    .data : { *(.data) }
-    .bss : { *(.bss) *(COMMON) }
+    .data : {
+        *(.data .data.*)
+        *(.bss .bss.*)
+        *(COMMON)
+}
 }

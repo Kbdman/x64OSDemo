@@ -4,12 +4,13 @@
 #include <gdt.h>
 #include <physical_pages.h>
 #include <efi.h>
+#include <idt.h>
 void parse_boot_info(boot_info_t *bootinfo)
 {
     if (bootinfo->descriptor_version != EFI_MEMORY_DESCRIPTOR_VERSION)
     {
         log_error("not supported descriptor version %u, should be %u\n",
-                    (unsigned int)bootinfo->descriptor_version, (unsigned int)EFI_MEMORY_DESCRIPTOR_VERSION);
+                  (unsigned int)bootinfo->descriptor_version, (unsigned int)EFI_MEMORY_DESCRIPTOR_VERSION);
         return;
     }
     log_debug("Boot info at %p\n", (void *)bootinfo);
@@ -26,6 +27,7 @@ void entry(boot_info_t *bootinfo)
     get_gdt();
     show_gdt();
     parse_boot_info(bootinfo);
+    init_idt();
     while (1)
     {
     }
