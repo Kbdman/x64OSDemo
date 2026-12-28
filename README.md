@@ -19,7 +19,7 @@ This repo currently builds two artifacts:
 
 The kernel has assembly and C entry points, serial output, GDT inspection,
 UEFI memory-map parsing, physical-page bitmap tracking, and contiguous page
-allocation. Freeing pages is not implemented yet.
+allocation and freeing.
 
 ## First milestones
 
@@ -136,6 +136,9 @@ Use `continue` to resume if GDB is stopped. The QEMU GDB server uses port
   QEMU's `-serial stdio`.
 - Firmware debugcon output at `0x402` is separate from COM1 and is not captured
   by the current launch scripts.
+- See [LEARNING_NOTES.md](./LEARNING_NOTES.md) for a Chinese walkthrough of the
+  boot flow, UEFI memory map, physical-page allocator, and current implementation
+  boundaries.
 
 ## Reference
 
