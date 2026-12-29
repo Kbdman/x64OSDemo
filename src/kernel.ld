@@ -9,7 +9,9 @@ SECTIONS
     . = 0x0101000;
     .text : { *(.text) }
     .rodata : { *(.rodata*) }
-    . = 0x0104000;
+    .eh_frame : { *(.eh_frame*) }
+    .note.gnu.build-id : { *(.note.gnu.build-id) }
+    . = MAX(0x0104000, ALIGN(0x1000));
     .data : {
         *(.data .data.*)
         *(.bss .bss.*)

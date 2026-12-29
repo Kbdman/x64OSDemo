@@ -26,6 +26,9 @@ void entry(boot_info_t *bootinfo)
     log_info("Serial initialized\n");
     get_gdt();
     show_gdt();
+    init_gdt();
+    get_gdt();
+    show_gdt();
     parse_boot_info(bootinfo);
     init_idt();
     while (1)

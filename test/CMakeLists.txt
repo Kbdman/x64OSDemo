@@ -38,3 +38,13 @@ foreach(case IN ITEMS uninitialized mark clear zero_count allocate
                       allocate_invalid_map bounds print)
     add_test(NAME physical_pages_${case} COMMAND test_physical_pages ${case})
 endforeach()
+
+add_executable(test_gdt test_gdt.c ../src/gdt.c ../src/common.c)
+set_source_files_properties(../src/common.c PROPERTIES
+    COMPILE_DEFINITIONS memset=kernel_memset)
+target_include_directories(test_gdt PRIVATE
+    ../include "${EFI_INCLUDE_DIR}" "${EFI_ARCH_INCLUDE_DIR}")
+target_compile_features(test_gdt PRIVATE c_std_11)
+target_compile_definitions(test_gdt PRIVATE printf=kernel_printf)
+target_compile_options(test_gdt PRIVATE -ffreestanding -Wall -Wextra -Werror)
+add_test(NAME gdt_descriptor_fields COMMAND test_gdt)
