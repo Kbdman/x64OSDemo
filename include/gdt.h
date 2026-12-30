@@ -69,7 +69,7 @@ void seg_descriptor_set_s_flag(seg_descriptor_t *seg, unsigned char flag);
 void get_gdt(void);
 /* Print the current GDT entries to the kernel log. */
 void show_gdt(void);
-/* Load the kernel GDT and reload segments; leaves maskable interrupts disabled.
- * The IDT transition and exception/NMI handling are not yet implemented. */
+/* Load the kernel GDT and the IDT prepared by init_idt; leaves interrupts disabled.
+ * Exception/NMI handling during the transition is incomplete. */
 void init_gdt(void);
 #endif // GDT_H

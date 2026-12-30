@@ -43,9 +43,9 @@ The implementation is in [src/physical_pages.c](./src/physical_pages.c), with it
 ## Current Limitations and Next Steps
 
 - The project has not yet created its own page tables or managed paging, and it has not switched to a higher-half kernel. Loading at a fixed address does not mean the kernel has established virtual-memory mappings.
-- [src/idt.c](./src/idt.c) currently defines the IDT, prints its initialization location, and provides a function to fill gate fields. It does not load the IDTR, register exception or interrupt handlers, or test interrupt handling. The gate setup function also does not currently set the code-segment selector.
-- The GDT is only inspected and displayed. The project also does not yet have a heap allocator, timer, scheduler, keyboard input, or console.
-- A practical next sequence is: implement and load a kernel-owned GDT(https://wiki.osdev.org/GDT_Tutorial#Flat_Setup) → build a kernel-owned IDT using its code-segment selector, load the IDTR, and add exception handlers → create page tables and verify address translation → improve the physical-memory allocator (for example, release handling and region metadata) → implement a kernel heap → add a timer and input devices.
+- The kernel loads its own GDT and IDT. Every IDT gate currently uses a shared fallback that logs and halts; it does not identify the vector or return. Exceptions and NMIs during the GDT/IDT transition are not yet fully handled. Maskable interrupts remain disabled.
+- The project also does not yet have a heap allocator, timer, scheduler, keyboard input, or console.
+- A practical next sequence is: add vector-specific exception handlers and improve transition safety → create page tables and verify address translation → improve the physical-memory allocator (for example, release handling and region metadata) → implement a kernel heap → add a timer and input devices.
 
 ## Build, Run, and Test
 

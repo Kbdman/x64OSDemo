@@ -26,12 +26,17 @@ void entry(boot_info_t *bootinfo)
     log_info("Serial initialized\n");
     get_gdt();
     show_gdt();
+
+    init_idt();
     init_gdt();
     get_gdt();
     show_gdt();
     parse_boot_info(bootinfo);
-    init_idt();
+    int c = 10;
+    int d = 10;
     while (1)
     {
+        log_info("c = %d, d = %d,d/c=%u\n", c, d, d / c);
+        c--;
     }
 }

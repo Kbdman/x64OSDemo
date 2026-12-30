@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(x64os_tests C)
+project(x64os_tests C ASM)
 
 enable_testing()
 
@@ -39,7 +39,8 @@ foreach(case IN ITEMS uninitialized mark clear zero_count allocate
     add_test(NAME physical_pages_${case} COMMAND test_physical_pages ${case})
 endforeach()
 
-add_executable(test_gdt test_gdt.c ../src/gdt.c ../src/common.c)
+add_executable(test_gdt test_gdt.c ../src/gdt.c ../src/idt.c
+    ../src/idt_stubs.s ../src/common.c)
 set_source_files_properties(../src/common.c PROPERTIES
     COMPILE_DEFINITIONS memset=kernel_memset)
 target_include_directories(test_gdt PRIVATE

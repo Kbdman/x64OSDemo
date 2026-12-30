@@ -1,5 +1,6 @@
 #include <common.h>
 #include <gdt.h>
+#include <idt.h>
 #include <stddef.h>
 
 static const uint64_t SEGMENT_BASE_MASK =
@@ -28,6 +29,7 @@ void set_gdt()
     asm volatile(
         "cli\n\t"
         "lgdt %0\n\t"
+        "lidt %1\n\t"
         "pushq $0x08\n\t"
         /* 1f refers to the next "1:" label, where lretq resumes with the new CS. */
         "leaq 1f(%%rip), %%rax\n\t"
@@ -37,9 +39,12 @@ void set_gdt()
         "movw $0x10, %%ax\n\t"
         "movw %%ax, %%ds\n\t"
         "movw %%ax, %%es\n\t"
-        "movw %%ax, %%ss"
+        "movw %%ax, %%ss\n\t"
+        /* TODO: Enable interrupts only after configuring the interrupt controller
+         * and installing IRQ handlers; the current fallback handler halts. */
+        /* "sti\n\t" */
         :
-        : "m"(gdt)
+        : "m"(gdt), "m"(idt_descriptor)
         : "rax", "memory");
 }
 void show_gdt()
@@ -181,7 +186,6 @@ void init_gdt()
     // I won't create it as I have no knowledge about TSS yet
     gdt.base = new_gdt;
     gdt.limit = sizeof(new_gdt) - 1;
-    // TODO: Install a compatible IDT and ensure exceptions and NMIs are
-    // handled throughout the transition before enabling interrupts.
+    // TODO: Ensure exceptions and NMIs are handled throughout the transition.
     set_gdt();
 }

@@ -4,7 +4,10 @@
 #include <assert.h>
 #include <stdint.h>
 #include <gdt.h>
+#include <idt.h>
 #include <serial.h>
+
+extern void idt_default_stub(void);
 
 void write_c_serial(char c)
 {
@@ -62,11 +65,32 @@ static void test_base_and_limit_preserve_each_other(void)
     assert(seg_descriptor_get_limit(&descriptor) == UINT32_C(0x54321));
 }
 
+static void test_fallback_idt(void)
+{
+    _Static_assert(sizeof(idt_entry_t) == 16, "IDT entries must be 16 bytes");
+    _Static_assert(sizeof(idt_descriptor_t) == 10, "IDTR operand must be 10 bytes");
+    init_idt();
+    assert(idt_descriptor.base == idt);
+    assert(idt_descriptor.limit == sizeof(idt) - 1);
+    for (int i = 0; i < IDT_SIZE; i++)
+    {
+        uintptr_t address = (uintptr_t)idt[i].offset_low |
+                            ((uintptr_t)idt[i].offset_mid << 16) |
+                            ((uintptr_t)idt[i].offset_high << 32);
+        assert(address == (uintptr_t)idt_default_stub);
+        assert(idt[i].seg_selector == 0x08);
+        assert(idt[i].type_attr == 0x8e);
+        assert(idt[i].ist == 0);
+        assert(idt[i].zero == 0);
+    }
+}
+
 int main(void)
 {
     test_base_fields();
     test_limit_fields();
     test_limit_rejects_overflow();
     test_base_and_limit_preserve_each_other();
+    test_fallback_idt();
     return 0;
 }
