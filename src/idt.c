@@ -2,7 +2,7 @@
 #include <common.h>
 
 extern void idt_default_stub(void);
-
+extern void divide_zero_stub(void);
 idt_entry_t idt[IDT_SIZE] = {0};
 const idt_descriptor_t idt_descriptor = {
     .limit = sizeof(idt) - 1,
@@ -15,7 +15,12 @@ __attribute__((noreturn)) void idt_unhandled_exception(void)
     for (;;)
         asm volatile("hlt");
 }
-
+__attribute__((noreturn)) void divide_by_zero_exception(uint64_t rip, uint64_t cs)
+{
+    log_error("Divide by zero exception at RIP %p, CS %p; halting\n", (void *)rip, (void *)cs);
+    for (;;)
+        asm volatile("hlt");
+}
 void init_idt(void)
 {
     log_info("Initializing IDT at %p\n", idt);
@@ -23,6 +28,7 @@ void init_idt(void)
     {
         setup_interrupt_descriptor(i, idt_default_stub, 0x8E, 0);
     }
+    setup_interrupt_descriptor(0, divide_zero_stub, 0x8E, 0);
 }
 void setup_interrupt_descriptor(int idx, void (*handler)(void), uint8_t type_attr, uint8_t ist)
 {
